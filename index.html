@@ -4,8 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sistema de Pesagem</title>
-
+  <title>Sistema de Pesagem SENAI</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
 
   <style>
@@ -16,15 +15,12 @@
       padding: 16px;
       color: #202124;
     }
-
     h2 { color: #188038; }
-
     label {
       display: block;
       margin: 16px 0 6px;
       font-weight: bold;
     }
-
     input {
       box-sizing: border-box;
       width: 100%;
@@ -33,7 +29,6 @@
       border: 1px solid #bbb;
       border-radius: 8px;
     }
-
     button {
       width: 100%;
       padding: 14px;
@@ -43,56 +38,43 @@
       background: #1967d2;
       color: white;
       font-size: 16px;
+      cursor: pointer;
     }
-
-    #reader {
-      margin-top: 18px;
-    }
-
+    #reader { margin-top: 18px; }
     #status {
       margin-top: 18px;
       padding: 14px;
       background: #f1f3f4;
       border-radius: 8px;
+      white-space: pre-line;
     }
   </style>
 </head>
 
 <body>
-
-  <h2>Sistema de Pesagem</h2>
-
-  <p>Leia primeiro a empilhadeira e depois o produto.</p>
+  <h2>Sistema de Pesagem SENAI</h2>
+  <p>Leia a empilhadeira, o produto e informe o peso.</p>
 
   <label>Código da empilhadeira</label>
-  <input id="empilhadeira" placeholder="Ex.: EMP007">
-
-  <button onclick="lerQR('empilhadeira')">
-    Ler QR da empilhadeira
-  </button>
+  <input id="empilhadeira" placeholder="Ex.: EMP001">
+  <button onclick="lerQR('empilhadeira')">Ler QR da empilhadeira</button>
 
   <label>Código do produto</label>
-  <input id="produto" placeholder="Ex.: PROD067">
-
-  <button onclick="lerQR('produto')">
-    Ler QR do produto
-  </button>
+  <input id="produto" placeholder="Ex.: PROD001">
+  <button onclick="lerQR('produto')">Ler QR do produto</button>
 
   <div id="reader"></div>
 
   <label>Peso (kg)</label>
-  <input id="peso" type="number" step="0.001"
-         placeholder="Informe o peso">
+  <input id="peso" type="number" step="0.001" placeholder="Informe o peso">
 
-  <button onclick="conferirDados()">
-    Conferir pesagem
-  </button>
+  <button id="enviar" onclick="enviarPesagem()">Registrar pesagem</button>
 
-  <div id="status">
-    Aguardando leitura...
-  </div>
+  <div id="status">Aguardando leitura...</div>
 
   <script>
+    const URL_SCRIPT = "https://script.google.com/a/macros/aluno.senai.br/s/AKfycbxJA0P3I9cIrRbZF-yBYvT4cOaeA4w0-yRowNi-M64UpFzF1Fvpl8v4UmdeG2LCKFXGwA/exec";
+
     let scanner = null;
     let campoAtual = "";
 
@@ -100,13 +82,8 @@
       campoAtual = campo;
 
       try {
-        if (!scanner) {
-          scanner = new Html5Qrcode("reader");
-        }
-
-        if (scanner.isScanning) {
-          await scanner.stop();
-        }
+        if (!scanner) scanner = new Html5Qrcode("reader");
+        if (scanner.isScanning) await scanner.stop();
 
         document.getElementById("status").innerText =
           "Aponte a câmera para o QR Code.";
@@ -114,68 +91,77 @@
         await scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: 250 },
-
-          async function(codigo) {
-            document.getElementById(campoAtual).value =
-              codigo.trim();
-
+          async codigo => {
+            document.getElementById(campoAtual).value = codigo.trim();
             document.getElementById("status").innerText =
               "Código lido: " + codigo.trim();
-
             await scanner.stop();
           },
-
-          function() {}
+          () => {}
         );
-
       } catch (erro) {
         document.getElementById("status").innerText =
           "Erro ao abrir a câmera: " + erro;
       }
     }
 
-    function conferirDados() {
+    function enviarPesagem() {
       const emp = document.getElementById("empilhadeira").value.trim();
       const prod = document.getElementById("produto").value.trim();
       const peso = document.getElementById("peso").value;
+      const status = document.getElementById("status");
+      const botao = document.getElementById("enviar");
 
       if (!emp || !prod || !peso || Number(peso) <= 0) {
-        document.getElementById("status").innerText =
-          "Preencha empilhadeira, produto e peso corretamente.";
+        status.innerText = "Preencha todos os campos corretamente.";
         return;
       }
 
-      document.getElementById("status").innerText =
-        "Dados preenchidos. Próxima etapa: conectar ao Google Planilhas.\n\n" +
-        "Empilhadeira: " + emp +
-        "\nProduto: " + prod +
-        "\nPeso: " + peso + " kg";
+      botao.disabled = true;
+      status.innerText = "Enviando para o Google Planilhas...";
+
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = URL_SCRIPT;
+      form.target = "resposta";
+
+      const campos = {
+        empilhadeira: emp,
+        produto: prod,
+        peso: peso
+      };
+
+      Object.entries(campos).forEach(([nome, valor]) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = nome;
+        input.value = valor;
+        form.appendChild(input);
+      });
+
+      let iframe = document.getElementById("resposta");
+      if (!iframe) {
+        iframe = document.createElement("iframe");
+        iframe.name = "resposta";
+        iframe.id = "resposta";
+        iframe.style.display = "none";
+        document.body.appendChild(iframe);
+      }
+
+      iframe.onload = () => {
+        status.innerText =
+          "O envio foi realizado. Confira a resposta e a aba Pesagens da planilha.";
+        botao.disabled = false;
+      };
+
+      document.body.appendChild(form);
+      form.submit();
+      form.remove();
+
+      setTimeout(() => {
+        botao.disabled = false;
+      }, 5000);
     }
-function doPost(e) {
-  try {
-    const dados = e.parameter;
-
-    const resultado = registerWeighing(
-      dados.empilhadeira,
-      dados.produto,
-      dados.peso
-    );
-
-    return HtmlService.createHtmlOutput(
-      '<h2>Pesagem registrada!</h2>' +
-      '<p>' + resultado.message + '</p>' +
-      '<p>Você já pode fechar esta aba.</p>'
-    );
-
-  } catch (erro) {
-    return HtmlService.createHtmlOutput(
-      '<h2>Erro ao registrar pesagem</h2>' +
-      '<p>' + erro.message + '</p>'
-    );
-  }
-}
-
   </script>
-
 </body>
 </html>
