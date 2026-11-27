@@ -151,6 +151,30 @@
         "\nProduto: " + prod +
         "\nPeso: " + peso + " kg";
     }
+function doPost(e) {
+  try {
+    const dados = e.parameter;
+
+    const resultado = registerWeighing(
+      dados.empilhadeira,
+      dados.produto,
+      dados.peso
+    );
+
+    return HtmlService.createHtmlOutput(
+      '<h2>Pesagem registrada!</h2>' +
+      '<p>' + resultado.message + '</p>' +
+      '<p>Você já pode fechar esta aba.</p>'
+    );
+
+  } catch (erro) {
+    return HtmlService.createHtmlOutput(
+      '<h2>Erro ao registrar pesagem</h2>' +
+      '<p>' + erro.message + '</p>'
+    );
+  }
+}
+
   </script>
 
 </body>
