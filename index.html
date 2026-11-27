@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistema de Pesagem</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 550px;
+      margin: 25px auto;
+      padding: 16px;
+      color: #202124;
+    }
+
+    h2 { color: #188038; }
+
+    label {
+      display: block;
+      margin: 16px 0 6px;
+      font-weight: bold;
+    }
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 13px;
+      font-size: 17px;
+      border: 1px solid #bbb;
+      border-radius: 8px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #1967d2;
+      color: white;
+      font-size: 16px;
+    }
+
+    #reader {
+      margin-top: 18px;
+    }
+
+    #status {
+      margin-top: 18px;
+      padding: 14px;
+      background: #f1f3f4;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Sistema de Pesagem</h2>
+
+  <p>Leia primeiro a empilhadeira e depois o produto.</p>
+
+  <label>Código da empilhadeira</label>
+  <input id="empilhadeira" placeholder="Ex.: EMP007">
+
+  <button onclick="lerQR('empilhadeira')">
+    Ler QR da empilhadeira
+  </button>
+
+  <label>Código do produto</label>
+  <input id="produto" placeholder="Ex.: PROD067">
+
+  <button onclick="lerQR('produto')">
+    Ler QR do produto
+  </button>
+
+  <div id="reader"></div>
+
+  <label>Peso (kg)</label>
+  <input id="peso" type="number" step="0.001"
+         placeholder="Informe o peso">
+
+  <button onclick="conferirDados()">
+    Conferir pesagem
+  </button>
+
+  <div id="status">
+    Aguardando leitura...
+  </div>
+
+  <script>
+    let scanner = null;
+    let campoAtual = "";
+
+    async function lerQR(campo) {
+      campoAtual = campo;
+
+      try {
+        if (!scanner) {
+          scanner = new Html5Qrcode("reader");
+        }
+
+        if (scanner.isScanning) {
+          await scanner.stop();
+        }
+
+        document.getElementById("status").innerText =
+          "Aponte a câmera para o QR Code.";
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+
+          async function(codigo) {
+            document.getElementById(campoAtual).value =
+              codigo.trim();
+
+            document.getElementById("status").innerText =
+              "Código lido: " + codigo.trim();
+
+            await scanner.stop();
+          },
+
+          function() {}
+        );
+
+      } catch (erro) {
+        document.getElementById("status").innerText =
+          "Erro ao abrir a câmera: " + erro;
+      }
+    }
+
+    function conferirDados() {
+      const emp = document.getElementById("empilhadeira").value.trim();
+      const prod = document.getElementById("produto").value.trim();
+      const peso = document.getElementById("peso").value;
+
+      if (!emp || !prod || !peso || Number(peso) <= 0) {
+        document.getElementById("status").innerText =
+          "Preencha empilhadeira, produto e peso corretamente.";
+        return;
+      }
+
+      document.getElementById("status").innerText =
+        "Dados preenchidos. Próxima etapa: conectar ao Google Planilhas.\n\n" +
+        "Empilhadeira: " + emp +
+        "\nProduto: " + prod +
+        "\nPeso: " + peso + " kg";
+    }
+  </script>
+
+</body>
+</html>
